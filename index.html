@@ -50,6 +50,7 @@ small{font-size:12px}
 #top p{margin:8px 0 0;color:var(--mu);font-size:14px;letter-spacing:.06em}
 #nav{display:flex;gap:6px;overflow-x:auto;margin:8px 0 10px;padding-bottom:2px}
 #nav button{flex:0 0 auto;padding:8px 12px}
+select{max-width:100%;min-width:0;text-overflow:ellipsis}
 .ic{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .dir{flex:1;padding:12px}
 .ab{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1;max-width:380px}.ab button{padding:12px}
@@ -67,7 +68,7 @@ small{font-size:12px}
 #nav{flex-direction:column;overflow:visible;margin:0}
 #nav button{width:100%;text-align:left;padding:10px 12px}
 #side #ac{border:0;background:none;border-radius:0;padding:14px 0 0;margin:14px 0 0;border-top:1px solid var(--bd)}
-#ac .srcrow{flex-direction:column;align-items:stretch;gap:10px}
+#ac .srcrow{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:10px}#ac .srcrow>*{min-width:0}
 #ac label{margin-left:0}
 #side .stats{flex-direction:column;align-items:flex-start;gap:4px;margin:14px 0 0;padding-top:12px;border-top:1px solid var(--bd)}
 #side .ghost{margin-left:0;padding-left:0}
@@ -134,10 +135,12 @@ const eq=AC.createBiquadFilter();eq.type='peaking';
 const mg=AC.createGain(),vol=AC.createGain(),lim=AC.createDynamicsCompressor();
 lim.threshold.value=-8;lim.ratio.value=20;lim.attack.value=.003;vol.gain.value=.5;
 eq.connect(mg);mg.connect(vol);vol.connect(lim);lim.connect(AC.destination);
+function unlock(){AC.resume().then(()=>{if(AC.state=='running')['pointerdown','touchend','keydown'].forEach(e=>removeEventListener(e,unlock,true))});const u=AC.createBufferSource();u.buffer=AC.createBuffer(1,1,22050);u.connect(AC.destination);u.start(0)}
+['pointerdown','touchend','keydown'].forEach(e=>addEventListener(e,unlock,true));
 const tmp=AC.createBiquadFilter();tmp.type='peaking';
 function pink(){const n=AC.sampleRate*6,b=AC.createBuffer(2,n,AC.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;d[i]=(b0+b1+b2+b3+b4+b5+b6+w*.5362)*.11;b6=w*.115926}}return b}
 let src=null,key='pink',bufs={},playing=false;
-function play(){stop();AC.resume();let b=bufs[key];if(!b){b=bufs[key]=key=='pink'?pink():null}if(!b)return;
+function play(){stop();AC.resume();let b=bufs[key];if(!b){if(key.startsWith('lib:')){useLib(key);return}b=bufs[key]=key=='pink'?pink():null}if(!b)return;
 src=AC.createBufferSource();src.buffer=b;src.loop=true;src.connect(eq);src.start(0,key=='pink'?0:Math.random()*b.duration*.7);playing=true;ui()}
 function stop(){if(src){try{src.stop()}catch(e){}src=null}playing=false;ui()}
 
@@ -170,7 +173,11 @@ return `<div class="sr"><span>${esc(x.n)}<br><small style="color:var(--mu)">${fm
 let LIB=[];
 async function loadLib(){try{const r=await fetch('tracks/tracks.json',{cache:'no-cache'});if(!r.ok)return;const L=await r.json();if(!Array.isArray(L)||!L.length)return;LIB=L;
 const g=document.createElement('optgroup');g.label='Library';L.forEach((t,i)=>{const o=document.createElement('option');o.value='lib:'+i;o.textContent=t.name;g.appendChild(o)});$('src').insertBefore(g,$('src').options[1])}catch(e){}}
-async function useLib(k){const t=LIB[+k.slice(4)];$('hint').textContent='Loading '+t.name+'…';try{const r=await fetch('tracks/'+encodeURIComponent(t.file));if(!r.ok)throw 0;bufs[k]=await AC.decodeAudioData(await r.arrayBuffer());if(key==k)play();ui()}catch(e){$('hint').textContent='Could not load that track.'}}
+let loading=false;
+const dec=ab=>new Promise((res,rej)=>AC.decodeAudioData(ab,res,rej));
+async function useLib(k){if(loading)return;const t=LIB[+k.slice(4)];loading=true;ui();$('hint').textContent='Loading '+t.name+'…';
+try{const r=await fetch('tracks/'+encodeURIComponent(t.file));if(!r.ok)throw new Error('HTTP '+r.status);const ab=await r.arrayBuffer();$('hint').textContent='Decoding '+t.name+'…';bufs[k]=await dec(ab);loading=false;if(key==k)play();else ui()}
+catch(e){loading=false;ui();$('hint').textContent='Could not load '+t.name+': '+(e&&e.message?e.message:'decode error')+'. Check the file plays in your browser.'}}
 /* bandwidth */
 const BL=[0,{o:[.6,6],g:12},{o:[.7,1.5,4],g:10},{o:[.7,1.2,2.5,5],g:8},{o:[.5,1,2,4,8],g:7},{o:[.7,1.2,2,3.4,6],g:5}];
 let BW=null;
@@ -213,7 +220,7 @@ cv.addEventListener('pointerup',()=>maybeSubmit());
 /* ui */
 $('cats').innerHTML=CATS.map((k,i)=>`<button class="seg" data-i="${i}">${k.n}<small>${fmt(k.lo)}–${fmt(k.hi)}</small></button>`).join('');
 function ui(){const L=LV[S.lv];$('sl').textContent=S.lv;$('ss').textContent=S.st;$('sa').textContent=S.tot?Math.round(S.ok/S.tot*100)+'%':'–';
-$('pp').textContent=playing?'Stop':'Play';$('a1').classList.toggle('on',ab=='A');$('a2').classList.toggle('on',ab=='B');
+$('pp').textContent=loading?'Loading…':playing?'Stop':'Play';$('a1').classList.toggle('on',ab=='A');$('a2').classList.toggle('on',ab=='B');
 $('d1').classList.toggle('on',dir==1);$('d2').classList.toggle('on',dir==-1);
 document.querySelectorAll('#cats .seg').forEach(b=>b.classList.toggle('on',+b.dataset.i===cs));
 $('go').textContent=rev?'Next round':'Submit answer';$('go').hidden=false;
@@ -235,7 +242,7 @@ gx=null;if(m=='learn'){LN=null;cs=null}else if(m=='train'){dir=cs=null;rev=false
 $('pp').onclick=()=>playing?stop():play();
 $('src').onchange=e=>{key=e.target.value;$('rf').hidden=key!='file';if(key=='file'&&!bufs.file){$('fi').click();return}if(key.startsWith('lib:')&&!bufs[key]){useLib(key);return}if(playing)play()};
 $('rf').onclick=()=>$('fi').click();
-$('fi').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{bufs.file=await AC.decodeAudioData(await f.arrayBuffer());key='file';$('src').value='file';$('src').options[2].textContent=f.name.slice(0,26);$('rf').hidden=false;e.target.value='';play()}catch(x){$('hint').textContent='Could not decode that file. Try an MP3, WAV or M4A.'}};
+$('fi').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{bufs.file=await dec(await f.arrayBuffer());key='file';$('src').value='file';$('src').options[2].textContent=f.name.slice(0,26);$('rf').hidden=false;e.target.value='';play()}catch(x){$('hint').textContent='Could not decode that file. Try an MP3, WAV or M4A.'}};
 $('vol').oninput=e=>vol.gain.value=+e.target.value;
 
 $('a1').onclick=()=>{ab='A';applyEQ();ui()};$('a2').onclick=()=>{ab='B';applyEQ();ui()};
