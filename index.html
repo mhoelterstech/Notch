@@ -298,13 +298,14 @@ if(mode=='bw'&&BW){cx.setLineDash([4,4]);cx.strokeStyle=c('--tx');cx.lineWidth=1
 function pick(f){if(mode=='train'&&!rev&&LV[S.lv].gr){gx=f;cs=catOf(f);ui();draw()}}
 const TR=()=>mode=='train'||mode=='bw'||mode=='term';
 const cc=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const PT=new Map();let gest=null,pin=null,hb=-1,dragB=null,hov=false,off={x:0,y:0},tp=null;
+const PT=new Map();let gest=null,pin=null,hb=-1,dragB=null,hov=false,off={x:0,y:0},tp=null,rch=false;
 const pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
 const hitB=x=>{if(!TR())return -1;const d=S.fr.map(f=>Math.abs(X(f)-x)),i=d[0]<=d[1]?0:1;return d[i]<=16?i:-1};
 const hitH=(p,r=18)=>mode=='learn'&&!!LN&&Math.hypot(X(LN.f)-p.x,Y(LN.g)-p.y)<=r;
 const spread=()=>{const[a,b]=[...PT.values()];return Math.max(40,Math.hypot(a.x-b.x,a.y-b.y))};
+function refreshQ(){if(mode=='train')newQ();else if(mode=='bw')newBW();else if(mode=='term')newTM()}
 function rangeUI(){$('rb').hidden=!TR();$('rl').textContent='Training range: '+fmt(S.fr[0])+' – '+fmt(S.fr[1])}
-function setB(i,x){const f=F(x);let[a,b]=S.fr;if(i==0)a=Math.max(FMIN,Math.min(f,b/2));else b=Math.min(FMAX,Math.max(f,a*2));S.fr=[Math.round(a),Math.round(b)];save();rangeUI();ui();draw()}
+function setB(i,x){const f=F(x);let[a,b]=S.fr;if(i==0)a=Math.max(FMIN,Math.min(f,b/2));else b=Math.min(FMAX,Math.max(f,a*2));const o=S.fr.join();S.fr=[Math.round(a),Math.round(b)];if(S.fr.join()!=o)rch=true;save();rangeUI();ui();draw()}
 function setLN(){applyEQ();$('lg').value=LN.g;$('lgv').textContent=(LN.g>0?'+':'')+LN.g.toFixed(1)+' dB';$('lq').value=LN.q;$('lqv').textContent=LN.q.toFixed(2);ab='B';ui();draw()}
 const setQ=q=>{LN.q=Math.max(.3,Math.min(8,q));setLN()};
 function lnAt(p){p={x:p.x+off.x,y:p.y+off.y};const m=(H-TOP)/2;LN.f=F(p.x);LN.g=Math.max(-15,Math.min(15,Math.round((TOP+m-p.y)/(m-6)*36)/2));setLN()}
@@ -319,12 +320,12 @@ cv.addEventListener('pointermove',e=>{const p=pos(e);if(PT.has(e.pointerId))PT.s
 if(gest=='pin'){if(pin&&PT.size>1)setQ(pin.q*pin.d/spread());return}
 if(gest=='tp'){if(Math.hypot(p.x-tp.x,p.y-tp.y)>8){off={x:0,y:0};gest='ln';lnAt(p)}return}if(gest=='b'){setB(dragB,p.x);return}if(gest=='ln'){lnAt(p);return}if(gest=='pick'){pick(F(p.x));return}
 const h=hitB(p.x),hh=hitH(p);if(h!=hb||hh!=hov){hb=h;hov=hh;cv.style.cursor=h>=0?'ew-resize':hh?'grab':'crosshair';draw()}});
-const up=e=>{PT.delete(e.pointerId);if(!PT.size){const g=gest;if(g=='tp'&&tp){off={x:0,y:0};lnAt(tp)}gest=null;pin=null;dragB=null;cv.style.cursor='crosshair';if(g=='pick')maybeSubmit();draw()}else if(PT.size==1&&gest=='pin'){pin=null;gest='x'}};
+const up=e=>{PT.delete(e.pointerId);if(!PT.size){const g=gest;if(g=='tp'&&tp){off={x:0,y:0};lnAt(tp)}gest=null;pin=null;dragB=null;cv.style.cursor='crosshair';if(g=='pick')maybeSubmit();if(g=='b'&&rch){rch=false;refreshQ()}draw()}else if(PT.size==1&&gest=='pin'){pin=null;gest='x'}};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('pointerleave',()=>{if(hb!=-1||hov){hb=-1;hov=false;draw()}});
 cv.addEventListener('wheel',e=>{if(mode!='learn'||!LN)return;e.preventDefault();setQ(LN.q*Math.exp(-e.deltaY*.0015))},{passive:false});
 $('qs').oninput=e=>setQ(+e.target.value);
-$('rr').onclick=()=>{S.fr=[FMIN,FMAX];save();rangeUI();ui();draw()};
+$('rr').onclick=()=>{S.fr=[FMIN,FMAX];save();rangeUI();refreshQ()};
 
 /* ui */
 $('cats').innerHTML=CATS.map((k,i)=>`<button class="seg" data-i="${i}">${k.n}<small>${fmt(k.lo)}–${fmt(k.hi)}</small></button>`).join('');
