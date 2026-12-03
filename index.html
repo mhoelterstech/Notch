@@ -73,7 +73,8 @@ select{max-width:100%;min-width:0;text-overflow:ellipsis}
 #side .stats{flex-direction:column;align-items:flex-start;gap:4px;margin:14px 0 0;padding-top:12px;border-top:1px solid var(--bd)}
 #side .ghost{margin-left:0;padding-left:0}
 #gc{padding:16px}
-canvas{height:clamp(340px,52vh,600px)}}
+canvas{height:clamp(320px,46vh,560px)}}
+@media(min-width:1100px){#rt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:0 16px;align-items:start}#cmp,#tol{grid-column:1}#rt>section:not(#cmp):not(#tol){grid-column:2;grid-row:1/span 2}#cmp{flex-wrap:wrap}.ab{max-width:none}}
 #gc{position:relative}
 .ng{display:none}
 .up{display:flex;align-items:center;justify-content:center;gap:8px}.up span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px}
@@ -101,6 +102,19 @@ select:hover{border-color:var(--ac)}.tag:hover{border-color:var(--ac)}
 input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.18)}input[type=range]:hover::-moz-range-thumb{transform:scale(1.18)}}
 @media(min-width:900px){.ng{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);margin:14px 0 4px}.ng:first-child{margin-top:0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@keyframes flash{0%{opacity:.22}100%{opacity:0}}
+@keyframes glow{0%{box-shadow:0 0 0 3px var(--ok),0 0 28px color-mix(in srgb,var(--ok) 55%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes pop{0%{transform:scale(.88)}60%{transform:scale(1.1)}100%{transform:scale(1)}}
+#gc.win{border-color:var(--ok);animation:glow .8s ease-out}
+#gc.win::after{content:'';position:absolute;inset:0;border-radius:inherit;background:var(--ok);pointer-events:none;animation:flash .8s ease-out forwards}
+#gc.up,#gc.up::after{animation-duration:1.2s}
+#fb .ok,#bf .ok{display:inline-block;animation:pop .38s ease-out}
+.nt{color:var(--bl)}
+#tol .th{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+#tv{font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+#tol .ab{max-width:none;margin-bottom:10px}
+#tol input[type=range]{width:100%}
+input[type=range]:disabled{opacity:.45;cursor:not-allowed}
 </style></head>
 <body>
 <header id="top"><h1>NOTCH</h1></header>
@@ -117,6 +131,9 @@ input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.18)}input[type=r
 <section class="card" id="gc"><canvas id="cv"></canvas><div id="qf" hidden><input type="range" id="qs" min=".3" max="8" step=".05" aria-label="Width (Q)"><b id="qv"></b></div><p class="mu" id="hint"></p><div class="rb" id="rb" hidden><span id="rl"></span><button class="ghost" id="rr">Full range</button></div></section>
 <div id="rt">
 <section class="card" id="cmp"><span class="cl">Compare</span><div class="ab"><button class="seg ic" id="a1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18"/></svg>A · Flat</button><button class="seg ic on" id="a2"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12c3-6 5-6 7 0s4 6 7 0 3-3 4-3"/></svg>B · EQ</button></div></section>
+<section class="card" id="tol"><div class="th"><span class="cl">Octave tolerance</span><b id="tv"></b></div>
+<div class="ab"><button class="seg on" id="tma">Automatic<small>Set by Levels</small></button><button class="seg" id="tmm">Manual<small>You choose</small></button></div>
+<input type="range" id="ts" min=".1" max="2" step=".05" aria-label="Octave tolerance"><p class="mu" id="tn"></p></section>
 <section class="card" id="train">
 <div class="row"><button class="seg ic dir" id="d1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17h5c1.5 0 2-10 4-10s2.5 10 4 10h5"/></svg>Boost</button><button class="seg ic dir" id="d2"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h5c1.5 0 2 10 4 10s2.5-10 4-10h5"/></svg>Cut</button></div>
 <div class="grid" id="cats"></div>
@@ -146,9 +163,13 @@ input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.18)}input[type=r
 const $=id=>document.getElementById(id);
 const CATS=[{n:'Sub',lo:20,hi:60},{n:'Bass',lo:60,hi:250},{n:'Low mids',lo:250,hi:500},{n:'Mids',lo:500,hi:2000},{n:'High mids',lo:2000,hi:4000},{n:'Presence',lo:4000,hi:6000},{n:'Air',lo:6000,hi:20000}];
 const LV=[0,
-{g:[14,16],q:.7,p:[1,3,6],t:0},{g:[12,15],q:.8,p:[1,2,3,5,6],t:0},{g:[10,13],q:1,t:0},
+{g:[14,16],q:.7,p:[1,3,6],t:.3},{g:[12,15],q:.8,p:[1,2,3,5,6],t:.25},{g:[10,13],q:1,t:.2},
 {g:[9,12],q:1,t:1},{g:[7,10],q:1.2,t:.7},{g:[6,8],q:1.4,t:.5},{g:[4,6],q:1.6,t:.4},{g:[3,5],q:2,t:.3},{g:[2,4],q:2.5,t:.25},{g:[1.5,3],q:3,t:.2}];
+LV.forEach((l,i)=>{if(i)l.gr=i>3?1:0});
 const fmt=f=>f>=1000?(f/1000).toFixed(f>=10000?1:2).replace(/\.?0+$/,'')+' kHz':Math.round(f)+' Hz';
+const fo=t=>(+t.toFixed(2)).toString();
+const ocB=(f,r)=>f<r.lo?Math.log2(r.lo/f):f>=r.hi?Math.log2(f/r.hi):0;
+const tol=()=>S.tm=='m'?S.tv:LV[S.lv].t;
 const catOf=f=>{const i=CATS.findIndex(c=>f<c.hi);return i<0?6:i};
 const FMIN=40,FMAX=12000;
 const ovl=c=>Math.min(c.hi,S.fr[1])/Math.max(c.lo,S.fr[0])>1.15;
@@ -196,7 +217,7 @@ $('ll').innerHTML=S.cu.length?g('Boosts',1)+g('Cuts',-1)+g('Boost or cut',0):'<p
 function stat(fn){const r=S.h.filter(h=>fn(h.f)),n=r.length,k=r.reduce((a,h)=>a+h.k,0),es=r.filter(h=>h.e!=null),conf={};
 r.filter(h=>!h.c).forEach(h=>conf[h.s]=(conf[h.s]||0)+1);const t=Object.entries(conf).sort((a,b)=>b[1]-a[1])[0];
 return{n,k,p:n?k/n:0,e:es.length?es.reduce((a,h)=>a+h.e,0)/es.length:null,top:t?CATS[t[0]].n:null}}
-function maybeSubmit(){if(mode!='train'||rev||!TQ)return;if(dir!=null&&(LV[S.lv].t?gx!=null:cs!=null))submit()}
+function maybeSubmit(){if(mode!='train'||rev||!TQ)return;if(dir!=null&&(LV[S.lv].gr?gx!=null:cs!=null))submit()}
 function pickCat(p){const w=p.map(i=>{const s=stat(f=>catOf(f)==i);return s.n<3?1:1.2-s.p});let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let j=0;j<p.length;j++){r-=w[j];if(r<=0)return p[j]}return p[0]}
 function renderStats(){const rows=[...CATS.map((c,i)=>({n:c.n,r:c,s:stat(f=>catOf(f)==i)}))];
 const rk=rows.filter(x=>x.s.n>=5).sort((a,b)=>b.s.p-a.s.p),pc=a=>a.length?Math.round(a.reduce((x,h)=>x+h.d,0)/a.length*100)+'%':'–',P=x=>Math.round(x.s.p*100)+'%';
@@ -223,10 +244,17 @@ $('bf').innerHTML='';$('bn2').hidden=true;bwStat();applyEQ();ui();draw()}
 function bwStat(){$('bt').textContent=`Level ${S.wl||1}/5 · streak ${S.ws||0}/3 · `+(S.wn?Math.round(S.wk/S.wn*100)+'% over '+S.wn+' rounds':'no rounds yet')}
 $('bo').onclick=e=>{const b=e.target.closest('[data-q]');if(!b||rev||!BW)return;const p=+b.dataset.q,ok=p==BW.q;BW.pk=p;rev=true;S.wn=(S.wn||0)+1;let msg='';
 if(ok){S.wk=(S.wk||0)+1;S.ws=(S.ws||0)+1;S.wm=0;if(S.ws>=3&&(S.wl||1)<5){S.wl=(S.wl||1)+1;S.ws=0;msg=' Level up: now level '+S.wl+'.'}}
-else{S.ws=0;S.wm=(S.wm||0)+1;if(S.wm>=2&&(S.wl||1)>1){S.wl--;S.wm=0;msg=' Dropping to level '+S.wl+'.'}}
-save();document.querySelectorAll('#bo .seg').forEach(x=>x.classList.toggle('on',+x.dataset.q==BW.q));
-$('bf').innerHTML=`<b class="${ok?'ok':'bad'}">${ok?'Correct.':'Not quite.'}</b> It was Q ${BW.q} (about ${oct(BW.q)} octaves wide).`+(ok?'':' You chose Q '+p+'.')+msg;$('bn2').hidden=false;bwStat();ui();draw()};
+else{S.ws=0;S.wm=(S.wm||0)+1;if(S.wm>=2&&(S.wl||1)>1){S.wl--;S.wm=0;msg=' Moving to level '+S.wl+' for a little extra practice.'}}
+save();if(ok)cheer(msg.includes('Level up'));document.querySelectorAll('#bo .seg').forEach(x=>x.classList.toggle('on',+x.dataset.q==BW.q));
+$('bf').innerHTML=`<b class="${ok?'ok':'nt'}">${ok?'Correct!':'Good try.'}</b> It was Q ${BW.q} (about ${oct(BW.q)} octaves wide).`+(ok?'':' You chose Q '+p+'.')+msg;$('bn2').hidden=false;bwStat();ui();draw()};
 $('bn2').onclick=()=>mode=='term'?newTM():newBW();
+function tolUI(){const man=S.tm=='m',t=tol(),ts=$('ts');$('tv').textContent='±'+fo(t)+(t==1?' octave':' octaves');$('tma').classList.toggle('on',!man);$('tmm').classList.toggle('on',man);ts.disabled=!man;if(+ts.value!==t)ts.value=t;
+$('tn').innerHTML=(man?'Practice mode: your level, streak and accuracy are not affected.':`Set by your level (Level ${S.lv}). It tightens as you improve.`)+`<br>At 1 kHz that means ${fmt(1000/Math.pow(2,t))} to ${fmt(1000*Math.pow(2,t))}.`}
+$('tma').onclick=()=>{S.tm='a';save();ui();draw()};
+$('tmm').onclick=()=>{if(S.tm!='m'){S.tv=Math.min(2,Math.max(.1,Math.round(tol()*20)/20));S.tm='m'}save();ui();draw()};
+$('ts').oninput=e=>{S.tv=+e.target.value;S.tm='m';save();ui();draw()};
+/* cheer */
+function cheer(big){const g=$('gc');g.classList.remove('win','up');void g.offsetWidth;g.classList.add('win');if(big)g.classList.add('up');clearTimeout(cheer.t);cheer.t=setTimeout(()=>g.classList.remove('win','up'),big?1200:800)}
 /* terms */
 let TM=null;
 const shuf=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]);
@@ -239,9 +267,9 @@ TM={f,g,q:1.2,m,o:shuf([m[0],...ds])};
 $('bq').innerHTML='<b>Which description fits this EQ?</b> Listen with A/B, then choose.';
 $('bo').innerHTML=TM.o.map((r,i)=>`<button class="seg" data-k="${i}">${esc(r.n)}<small>${r.a>0?'boost':r.a<0?'cut':'either'}</small></button>`).join('');
 tmStat();applyEQ();ui();draw()}
-$('bo').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b||mode!='term'||rev||!TM)return;const r=TM.o[+b.dataset.k],ok=TM.m.includes(r);rev=true;S.tn=(S.tn||0)+1;if(ok)S.tk=(S.tk||0)+1;save();
-document.querySelectorAll('#bo .seg').forEach((x,i)=>x.classList.toggle('on',TM.m.includes(TM.o[i])));
-$('bf').innerHTML=`<b class="${ok?'ok':'bad'}">${ok?'Correct.':'Not quite.'}</b> It was a ${TM.g>0?'+':''}${TM.g.toFixed(0)} dB ${TM.g>0?'boost':'cut'} at ${fmt(TM.f)}, which reads as ${esc(TM.m.map(x=>x.n).join(' / '))}.`+(ok?'':` You chose ${esc(r.n)} (${r.a>0?'boost':r.a<0?'cut':'either'}).`);
+$('bo').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b||mode!='term'||rev||!TM)return;const acc=r=>(!r.a||Math.sign(TM.g)==r.a)&&(r.mn==null||Math.abs(TM.g)>=r.mn)&&(r.mx==null||Math.abs(TM.g)<r.mx)&&ocB(TM.f,r)<=tol()+1e-9,r=TM.o[+b.dataset.k],ok=acc(r);rev=true;if(S.tm!='m'){S.tn=(S.tn||0)+1;if(ok)S.tk=(S.tk||0)+1}save();
+if(ok)cheer();document.querySelectorAll('#bo .seg').forEach((x,i)=>x.classList.toggle('on',acc(TM.o[i])));
+$('bf').innerHTML=`<b class="${ok?'ok':'nt'}">${ok?'Correct!':'Good try.'}</b> It was a ${TM.g>0?'+':''}${TM.g.toFixed(0)} dB ${TM.g>0?'boost':'cut'} at ${fmt(TM.f)}, which reads as ${esc(TM.m.map(x=>x.n).join(' / '))}.`+(ok&&!TM.m.includes(r)?` Close enough: ${esc(r.n)} is within ±${fo(tol())} octaves.`:'')+(ok?'':` You chose ${esc(r.n)} (${r.a>0?'boost':r.a<0?'cut':'either'}).`);
 $('bn2').hidden=false;tmStat();ui();draw()});
 /* graph */
 const cv=$('cv'),cx=cv.getContext('2d');let W=0,H=0;let TOP=28;
@@ -261,35 +289,36 @@ if(TR()){const a=X(S.fr[0]),b=X(S.fr[1]),my=(TOP+H)/2;cx.fillStyle=c('--bg');cx.
 [[a,0],[b,1]].forEach(([x,i])=>{const on=hb==i||dragB===i;cx.strokeStyle=c('--ac');cx.lineWidth=on?3:2;cx.beginPath();cx.moveTo(x,TOP);cx.lineTo(x,H);cx.stroke();
 cx.fillStyle=c('--ac');cx.beginPath();cx.roundRect(x-(on?9:7),my-18,on?18:14,36,7);cx.fill();cx.strokeStyle=c('--acx');cx.lineWidth=1.5;[-5,0,5].forEach(d=>{cx.beginPath();cx.moveTo(x-3,my+d);cx.lineTo(x+3,my+d);cx.stroke()});
 cx.fillStyle=c('--ac');cx.textAlign=i?'right':'left';cx.fillText(fmt(S.fr[i]),x+(i?-12:12),TOP+16)})}
+if(mode=='train'&&rev&&TQ){const t=tol(),a=Math.max(0,X(TQ.f*Math.pow(2,-t))),b=Math.min(W,X(TQ.f*Math.pow(2,t)));cx.fillStyle=c('--ok');cx.globalAlpha=.13;cx.fillRect(a,TOP,b-a,H-TOP);cx.globalAlpha=1;cx.textAlign='center';cx.fillText('±'+fo(t)+' oct',X(TQ.f),TOP+34)}
 const q=act();
-if(gx){const ok=rev&&q?Math.abs(Math.log2(gx/q.f))<=LV[S.lv].t:null;cx.setLineDash([4,4]);cx.strokeStyle=rev?(ok?c('--ok'):c('--bad')):c('--tx');cx.lineWidth=1.5;cx.beginPath();cx.moveTo(X(gx),TOP);cx.lineTo(X(gx),H);cx.stroke();cx.setLineDash([])}
+if(gx){const ok=rev&&q?Math.abs(Math.log2(gx/q.f))<=tol():null;cx.setLineDash([4,4]);cx.strokeStyle=rev?(ok?c('--ok'):c('--mu')):c('--tx');cx.lineWidth=1.5;cx.beginPath();cx.moveTo(X(gx),TOP);cx.lineTo(X(gx),H);cx.stroke();cx.setLineDash([])}
 if(q&&(rev||mode=='learn'))curve(q,c('--bl'),2.5);if(mode=='learn'&&LN)handle();else $('qf').hidden=true;
 if(mode=='bw'&&BW){cx.setLineDash([4,4]);cx.strokeStyle=c('--tx');cx.lineWidth=1.5;cx.beginPath();cx.moveTo(X(BW.f),TOP);cx.lineTo(X(BW.f),H);cx.stroke();cx.setLineDash([]);if(rev&&BW.pk!=BW.q){cx.setLineDash([5,4]);curve({f:BW.f,g:BW.g,q:BW.pk},c('--tx'),1.5);cx.setLineDash([])}}}
-function pick(f){if(mode=='train'&&!rev&&LV[S.lv].t){gx=f;cs=catOf(f);ui();draw()}}
+function pick(f){if(mode=='train'&&!rev&&LV[S.lv].gr){gx=f;cs=catOf(f);ui();draw()}}
 const TR=()=>mode=='train'||mode=='bw'||mode=='term';
 const cc=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const PT=new Map();let gest=null,pin=null,hb=-1,dragB=null,hov=false;
+const PT=new Map();let gest=null,pin=null,hb=-1,dragB=null,hov=false,off={x:0,y:0},tp=null;
 const pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
 const hitB=x=>{if(!TR())return -1;const d=S.fr.map(f=>Math.abs(X(f)-x)),i=d[0]<=d[1]?0:1;return d[i]<=16?i:-1};
-const hitH=p=>mode=='learn'&&!!LN&&Math.hypot(X(LN.f)-p.x,Y(LN.g)-p.y)<=18;
+const hitH=(p,r=18)=>mode=='learn'&&!!LN&&Math.hypot(X(LN.f)-p.x,Y(LN.g)-p.y)<=r;
 const spread=()=>{const[a,b]=[...PT.values()];return Math.max(40,Math.hypot(a.x-b.x,a.y-b.y))};
 function rangeUI(){$('rb').hidden=!TR();$('rl').textContent='Training range: '+fmt(S.fr[0])+' – '+fmt(S.fr[1])}
 function setB(i,x){const f=F(x);let[a,b]=S.fr;if(i==0)a=Math.max(FMIN,Math.min(f,b/2));else b=Math.min(FMAX,Math.max(f,a*2));S.fr=[Math.round(a),Math.round(b)];save();rangeUI();ui();draw()}
 function setLN(){applyEQ();$('lg').value=LN.g;$('lgv').textContent=(LN.g>0?'+':'')+LN.g.toFixed(1)+' dB';$('lq').value=LN.q;$('lqv').textContent=LN.q.toFixed(2);ab='B';ui();draw()}
 const setQ=q=>{LN.q=Math.max(.3,Math.min(8,q));setLN()};
-function lnAt(p){const m=(H-TOP)/2;LN.f=F(p.x);LN.g=Math.max(-15,Math.min(15,Math.round((TOP+m-p.y)/(m-6)*36)/2));setLN()}
+function lnAt(p){p={x:p.x+off.x,y:p.y+off.y};const m=(H-TOP)/2;LN.f=F(p.x);LN.g=Math.max(-15,Math.min(15,Math.round((TOP+m-p.y)/(m-6)*36)/2));setLN()}
 function handle(){const x=X(LN.f),y=Y(LN.g),on=gest=='ln'||hov;cx.setLineDash([]);cx.beginPath();cx.arc(x,y,on?11:9,0,7);cx.fillStyle=cc('--bl');cx.fill();cx.strokeStyle=cc('--card');cx.lineWidth=3;cx.stroke();
 const f=$('qf');f.hidden=false;const w=f.offsetWidth||190;f.style.left=cv.offsetLeft+Math.max(4,Math.min(W-w-4,x-w/2))+'px';f.style.top=cv.offsetTop+Math.max(TOP-2,Math.min(H-60,y-54))+'px';
 if(+$('qs').value!==LN.q)$('qs').value=LN.q;$('qv').textContent='Q '+LN.q.toFixed(2)}
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);const p=pos(e);PT.set(e.pointerId,p);
 if(PT.size>1){pin=mode=='learn'&&LN?{d:spread(),q:LN.q}:null;gest='pin';dragB=null;return}
 const i=hitB(p.x);if(i>=0){dragB=i;gest='b';draw();return}
-if(mode=='learn'){gest='ln';cv.style.cursor='grabbing';lnAt(p)}else{gest='pick';pick(F(p.x))}});
+if(mode=='learn'){const near=hitH(p,e.pointerType=='touch'?32:18);if(near){off={x:X(LN.f)-p.x,y:Y(LN.g)-p.y};gest='ln';cv.style.cursor='grabbing';lnAt(p)}else if(e.pointerType=='touch'){gest='tp';tp=p}else{off={x:0,y:0};gest='ln';cv.style.cursor='grabbing';lnAt(p)}}else{gest='pick';pick(F(p.x))}});
 cv.addEventListener('pointermove',e=>{const p=pos(e);if(PT.has(e.pointerId))PT.set(e.pointerId,p);
 if(gest=='pin'){if(pin&&PT.size>1)setQ(pin.q*pin.d/spread());return}
-if(gest=='b'){setB(dragB,p.x);return}if(gest=='ln'){lnAt(p);return}if(gest=='pick'){pick(F(p.x));return}
+if(gest=='tp'){if(Math.hypot(p.x-tp.x,p.y-tp.y)>8){off={x:0,y:0};gest='ln';lnAt(p)}return}if(gest=='b'){setB(dragB,p.x);return}if(gest=='ln'){lnAt(p);return}if(gest=='pick'){pick(F(p.x));return}
 const h=hitB(p.x),hh=hitH(p);if(h!=hb||hh!=hov){hb=h;hov=hh;cv.style.cursor=h>=0?'ew-resize':hh?'grab':'crosshair';draw()}});
-const up=e=>{PT.delete(e.pointerId);if(!PT.size){const g=gest;gest=null;pin=null;dragB=null;cv.style.cursor='crosshair';if(g=='pick')maybeSubmit();draw()}else if(PT.size==1&&gest=='pin'){pin=null;gest='x'}};
+const up=e=>{PT.delete(e.pointerId);if(!PT.size){const g=gest;if(g=='tp'&&tp){off={x:0,y:0};lnAt(tp)}gest=null;pin=null;dragB=null;cv.style.cursor='crosshair';if(g=='pick')maybeSubmit();draw()}else if(PT.size==1&&gest=='pin'){pin=null;gest='x'}};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('pointerleave',()=>{if(hb!=-1||hov){hb=-1;hov=false;draw()}});
 cv.addEventListener('wheel',e=>{if(mode!='learn'||!LN)return;e.preventDefault();setQ(LN.q*Math.exp(-e.deltaY*.0015))},{passive:false});
@@ -302,20 +331,20 @@ function ui(){const L=LV[S.lv];$('sl').textContent=S.lv;$('ss').textContent=S.st
 $('pp').textContent=loading?'Loading…':playing?'Stop':'Play';$('rf').classList.toggle('on',key=='file'&&!!bufs.file);$('a1').classList.toggle('on',ab=='A');$('a2').classList.toggle('on',ab=='B');
 $('d1').classList.toggle('on',dir==1);$('d2').classList.toggle('on',dir==-1);
 document.querySelectorAll('#cats .seg').forEach(b=>{b.classList.toggle('on',+b.dataset.i===cs);b.classList.toggle('dim',!ovl(CATS[+b.dataset.i]))});
-$('go').textContent=rev?'Next round':'Submit answer';$('go').hidden=false;
-$('hint').textContent=mode=='bw'?(rev?'Solid line is the real width. Dashed is your guess.':'The dashed line marks the centre frequency. Use A/B and judge how wide the change is.'):mode=='term'?(rev?'Solid curve is the real EQ. Matching terms are marked along the bottom.':'Listen with A/B, then choose the description that fits.'):mode=='labels'?'Terms are matched to the frequency, gain and boost or cut of each EQ.':mode=='learn'?(LN?`${fmt(LN.f)} · ${LN.g>0?'+':''}${LN.g.toFixed(1)} dB · Q ${LN.q.toFixed(2)} · ${CATS[catOf(LN.f)].n}${lab(LN.f,LN.g).length?': '+lab(LN.f,LN.g).join(' / '):''}. Drag the dot to move it; pinch or scroll to change the width.`:''):rev?'Green curve is the real EQ. Use A/B to hear it again.':L.t?`Level ${S.lv}: pick boost or cut, then tap or drag on the graph. Release to lock in, or press Submit. Target within ±${L.t} octave.`:`Level ${S.lv}: pick boost or cut and a band. It submits once both are chosen, or press Submit. The graph unlocks at level 4.`}
+$('go').textContent=rev?'Next round':'Submit answer';$('go').hidden=false;tolUI();
+$('hint').textContent=mode=='bw'?(rev?'Solid line is the real width. Dashed is your guess.':'The dashed line marks the centre frequency. Use A/B and judge how wide the change is.'):mode=='term'?(rev?'Solid curve is the real EQ. Matching terms are marked along the bottom.':'Listen with A/B, then choose the description that fits.'):mode=='labels'?'Terms are matched to the frequency, gain and boost or cut of each EQ.':mode=='learn'?(LN?`${fmt(LN.f)} · ${LN.g>0?'+':''}${LN.g.toFixed(1)} dB · Q ${LN.q.toFixed(2)} · ${CATS[catOf(LN.f)].n}${lab(LN.f,LN.g).length?': '+lab(LN.f,LN.g).join(' / '):''}. Drag the dot to move it; pinch or scroll to change the width.`:''):rev?'Green curve is the real EQ. Use A/B to hear it again.':L.gr?`Level ${S.lv}: pick boost or cut, then tap or drag on the graph. Release to lock in, or press Submit. Target within ±${fo(tol())} octaves.`:`Level ${S.lv}: pick boost or cut and a band. It submits once both are chosen, or press Submit. The graph unlocks at level 4.`}
 function submit(){const L=LV[S.lv],c=TQ;
-if(dir==null||cs==null){$('fb').innerHTML='<span class="bad">Pick boost or cut, and a band.</span>';return}
-if(L.t&&gx==null){$('fb').innerHTML='<span class="bad">Tap the graph to mark the frequency.</span>';return}
-const okD=(dir>0)==(c.g>0),okC=cs==catOf(c.f),dist=gx?Math.abs(Math.log2(gx/c.f)):0,okF=!L.t||dist<=L.t,good=okD&&okC&&okF;
-rev=true;S.tot++;S.h.push({f:c.f,g:c.g,d:okD?1:0,c:okC?1:0,e:gx?dist:null,s:cs,k:good?1:0});if(S.h.length>600)S.h.shift();let msg='';
-if(good){S.ok++;S.st++;S.ms=0;if(S.st>=3&&S.lv<10){S.lv++;S.st=0;msg=` Level up: now level ${S.lv}.`}}
-else{S.st=0;S.ms++;if(S.ms>=2&&S.lv>1){S.lv--;S.ms=0;msg=` Dropping to level ${S.lv} to rebuild.`}}
-save();const k=CATS[catOf(c.f)];
-$('fb').innerHTML=`<b class="${good?'ok':'bad'}">${good?'Correct.':'Not quite.'}</b> It was a ${Math.abs(c.g).toFixed(0)} dB ${c.g>0?'boost':'cut'} at ${fmt(c.f)} (${k.n}${lab(c.f,c.g).length?', '+lab(c.f,c.g).join(' / '):''}, Q ${c.q}).`+
-(gx?` You marked ${fmt(gx)}, ${dist.toFixed(2)} octaves away.`:'')+(okD?'':' Direction was wrong.')+(okC?'':` You chose ${CATS[cs].n}.`)+msg;
+if(dir==null||cs==null){$('fb').innerHTML='<span class="nt">Pick boost or cut, and a band.</span>';return}
+if(L.gr&&gx==null){$('fb').innerHTML='<span class="nt">Tap the graph to mark the frequency.</span>';return}
+const okD=(dir>0)==(c.g>0),okC=cs==catOf(c.f),T=tol(),dist=L.gr?Math.abs(Math.log2(gx/c.f)):ocB(c.f,CATS[cs]),okF=dist<=T+1e-9,good=okD&&okF;
+rev=true;const man=S.tm=='m';if(!man){S.tot++;S.h.push({f:c.f,g:c.g,d:okD?1:0,c:okC?1:0,e:gx?dist:null,s:cs,k:good?1:0});if(S.h.length>600)S.h.shift()}let msg='';
+if(man);else if(good){S.ok++;S.st++;S.ms=0;if(S.st>=3&&S.lv<10){S.lv++;S.st=0;msg=` Level up: now level ${S.lv}.`}}
+else{S.st=0;S.ms++;if(S.ms>=2&&S.lv>1){S.lv--;S.ms=0;msg=` Moving to level ${S.lv} for a little extra practice.`}}
+save();if(good)cheer(msg.includes('Level up'));const k=CATS[catOf(c.f)];
+$('fb').innerHTML=`<b class="${good?'ok':'nt'}">${good?'Correct!':'Good try.'}</b> It was a ${Math.abs(c.g).toFixed(0)} dB ${c.g>0?'boost':'cut'} at ${fmt(c.f)} (${k.n}${lab(c.f,c.g).length?', '+lab(c.f,c.g).join(' / '):''}, Q ${c.q}).`+
+(gx?` You marked ${fmt(gx)}, ${dist.toFixed(2)} octaves away.`:'')+(L.gr||okC?'':good?` Close enough: it sits within ±${fo(T)} octaves of ${CATS[cs].n}.`:` You chose ${CATS[cs].n}.`)+msg;
 ui();draw()}
-function setMode(m){mode=m;$('train').hidden=m!='train';$('learn').hidden=m!='learn';$('labels').hidden=m!='labels';$('stats').hidden=m!='stats';$('bw').hidden=m!='bw'&&m!='term';
+function setMode(m){mode=m;$('train').hidden=m!='train';$('learn').hidden=m!='learn';$('labels').hidden=m!='labels';$('stats').hidden=m!='stats';$('bw').hidden=m!='bw'&&m!='term';$('tol').hidden=m!='train'&&m!='term';
 Object.entries({train:'t1',learn:'t2',labels:'t3',stats:'t4',bw:'t5',term:'t6'}).forEach(([n,id])=>$(id).classList.toggle('on',m==n));
 gx=null;gest=null;PT.clear();if(m=='learn'){cs=null;LN=LN||{f:1000,g:6,q:1.4}}else if(m=='train'){dir=cs=null;rev=false;newQ()}else if(m=='bw')newBW();else if(m=='term')newTM();
 if(m=='labels')renderLabels();if(m=='stats')renderStats();rangeUI();if(m=='learn')setLN();else{applyEQ();ui();draw()}}
@@ -337,7 +366,7 @@ $('lp').onclick=()=>{PRE.forEach(addPre);save();renderLabels();draw()};
 $('lg').oninput=e=>{if(LN){LN.g=+e.target.value;setLN()}};
 $('lq').oninput=e=>{if(LN)setQ(+e.target.value)};
 let armed=false;$('rs').onclick=()=>{if(!armed){armed=true;$('rs').textContent='Tap again to confirm';setTimeout(()=>{armed=false;$('rs').textContent='Reset progress'},3000);return}
-armed=false;S={lv:1,st:0,ms:0,tot:0,ok:0,h:[],cu:S.cu,pd:S.pd,pv:S.pv,fr:S.fr};save();$('rs').textContent='Reset progress';newQ()};
+armed=false;S={lv:1,st:0,ms:0,tot:0,ok:0,h:[],cu:S.cu,pd:S.pd,pv:S.pv,fr:S.fr,tm:S.tm,tv:S.tv};save();$('rs').textContent='Reset progress';newQ()};
 addEventListener('resize',size);matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
 if(S.pv!==2){const od=[['Thump',40,80],['Boomy',80,200],['Muddy',200,350],['Boxy',350,600],['Honk',600,1200],['Nasal',1200,2000],['Harsh',2000,4000],['Sizzle',6000,10000]];S.cu=S.cu.filter(r=>r.a!=null||!od.some(o=>o[0]==r.n&&o[1]==r.lo&&o[2]==r.hi)).map(r=>({a:0,...r}));PRE.forEach(addPre);S.pv=2;save()}
 loadLib();renderLabels();newQ();size();if(document.fonts)document.fonts.ready.then(draw);
