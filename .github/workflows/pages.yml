@@ -1,4 +1,4 @@
-name: Deploy Notch
+name: Deploy notch
 on:
   push:
     branches: [main]
